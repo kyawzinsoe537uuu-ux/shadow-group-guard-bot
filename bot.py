@@ -24,9 +24,9 @@ from aiogram.fsm.storage.memory import MemoryStorage
 # ==========================================
 # ⚙️ SHADOW PREMIUM CONFIGURATION
 # ==========================================
-BOT_TOKEN = os.environ.get("9006198256:AAGEKPxHpesX3Q23CdJ-wToap3bqUYcHiSk", "").strip()
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "9006198256:AAGEKPxHpesX3Q23CdJ-wToap3bqUYcHiSk").strip()
 if not BOT_TOKEN:
-    raise RuntimeError("BOT_TOKEN environment variable is required")
+    raise RuntimeError("BOT_TOKEN is missing")
 
 OWNER_ID = int(os.environ.get("OWNER_ID", "6796826787"))
 DB_PATH = "bot_data.db"
