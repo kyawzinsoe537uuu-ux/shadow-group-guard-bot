@@ -24,7 +24,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 # ==========================================
 # ⚙️ SHADOW PREMIUM CONFIGURATION
 # ==========================================
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "9006198256:AAGSvyFoXRWErUTgJeLr2ANaXhx8qBpLqb4").strip()
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "9006198256:AAFiq7rcBJjhEixkZoGTRBmYaHkn57-NH6E").strip()
 OWNER_ID = int(os.environ.get("OWNER_ID", "6796826787"))
 DB_PATH = "bot_data.db"
 BRAND_NAME = "𝐒𝐇𝐀𝐃𝐎𝐖 𝕏 BOt"
