@@ -24,7 +24,10 @@ from aiogram.fsm.storage.memory import MemoryStorage
 # ==========================================
 # ⚙️ SHADOW PREMIUM CONFIGURATION
 # ==========================================
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "9006198256:AAEKY7Q-48To4_zsO-X9FIa02TMb8gDiK7A").strip()
+BOT_TOKEN = os.environ.get("9006198256:AAGEKPxHpesX3Q23CdJ-wToap3bqUYcHiSk", "").strip()
+if not BOT_TOKEN:
+    raise RuntimeError("BOT_TOKEN environment variable is required")
+
 OWNER_ID = int(os.environ.get("OWNER_ID", "6796826787"))
 DB_PATH = "bot_data.db"
 BRAND_NAME = "𝐒𝐇𝐀𝐃𝐎𝐖 𝕏 BOt"
@@ -323,7 +326,7 @@ async def ensure_vc_ready() -> bool:
 
     clean_session = "".join(VC_SESSION_STRING.split())
     if len(clean_session) < 300:
-        VC_LAST_ERROR = "Invalid or truncated Pyrogram VC_SESSION_STRING (must be generated with Pyrogram Client.export_session_string())"
+        VC_LAST_ERROR = f"Invalid or truncated Pyrogram VC_SESSION_STRING (len={len(clean_session)})"
         return False
 
     async with _vc_lock:
@@ -382,7 +385,7 @@ async def _ensure_vc_in_group(chat_id: int):
     except Exception as e:
         logging.warning(f"Could not auto-join userbot to {chat_id}: {e}")
 
-async def _join_and_play_vc(chat_id: int, stream_url: str, is_video: bool = True):
+async def _join_and_play_vc(chat_id: int, stream_url: str, is_video: bool = True, start_seconds: int = 0):
     if vc_calls is None or vc_app is None:
         raise RuntimeError(f"VC client not initialized: {VC_LAST_ERROR}")
     try:
@@ -393,18 +396,25 @@ async def _join_and_play_vc(chat_id: int, stream_url: str, is_video: bool = True
     from pytgcalls.types import MediaStream
     try:
         from pytgcalls.types import AudioQuality, VideoQuality
+        kwargs = {}
+        if start_seconds > 0:
+            kwargs["ffmpeg_parameters"] = f"-ss {int(start_seconds)}"
         if is_video:
             stream = MediaStream(
                 stream_url,
                 audio_parameters=AudioQuality.MEDIUM,
-                video_parameters=VideoQuality.SD_480p
+                video_parameters=VideoQuality.SD_480p,
+                **kwargs
             )
         else:
             stream = MediaStream(
                 stream_url,
                 audio_parameters=AudioQuality.MEDIUM,
-                video_flags=MediaStream.Flags.IGNORE
+                video_flags=MediaStream.Flags.IGNORE,
+                **kwargs
             )
+    except TypeError:
+        stream = MediaStream(stream_url)
     except Exception:
         stream = MediaStream(stream_url)
 
@@ -470,7 +480,7 @@ def _cancel_tasks(chat_id: int):
         if t and not t.done():
             t.cancel()
 
-def _extract_vc_stream_sync(query: str, start_seconds: int = 0):
+def _extract_vc_stream_sync(query: str):
     ydl_opts = {
         "noplaylist": True,
         "quiet": True,
@@ -495,8 +505,6 @@ def _extract_vc_stream_sync(query: str, start_seconds: int = 0):
         stream_url = info.get("url") or watch_url
         if not stream_url:
             raise RuntimeError("Stream URL မရရှိပါ။")
-        if start_seconds > 0:
-            stream_url = f"{stream_url}#t={start_seconds}"
         return {
             "stream_url": stream_url,
             "title": title,
@@ -512,7 +520,7 @@ async def _prefetch_next_track(chat_id: int, nxt_item: dict):
     try:
         loop = asyncio.get_running_loop()
         data = await asyncio.wait_for(
-            loop.run_in_executor(None, _extract_vc_stream_sync, nxt_item["query"], 0),
+            loop.run_in_executor(None, _extract_vc_stream_sync, nxt_item["query"]),
             timeout=8.0
         )
         prefetched_tracks[key] = data
@@ -660,7 +668,7 @@ async def _execute_vc_stream_request(
         else:
             loop = asyncio.get_running_loop()
             data = await asyncio.wait_for(
-                loop.run_in_executor(None, _extract_vc_stream_sync, query, start_seconds),
+                loop.run_in_executor(None, _extract_vc_stream_sync, query),
                 timeout=9.0
             )
             stream_url = data["stream_url"]
@@ -679,7 +687,7 @@ async def _execute_vc_stream_request(
         vc_joined = False
         vc_err_msg = ""
         try:
-            await _join_and_play_vc(chat_id, stream_url, is_video=is_video)
+            await _join_and_play_vc(chat_id, stream_url, is_video=is_video, start_seconds=start_seconds)
             vc_joined = True
         except Exception as vc_play_err:
             vc_err_msg = re.sub(r"\x1b\[[0-9;]*m", "", repr(vc_play_err))
@@ -845,7 +853,7 @@ async def cmd_seek(message: types.Message):
     last_item = last_media_by_chat.get(message.chat.id)
     if not last_item:
         return await message.answer("အရင် VC မှာ ဖွင့်ထားတဲ့ သီချင်း/ဇာတ်ကား မရှိသေးပါ။")
-    await message.answer(f"ℹ️ VC Live Stream တွင် Timeline bar ကို တိုက်ရိုက် ဆွဲရွှေ့၍ မရပါ။ ပြန်ဖွင့်ပြန်ဖြေ အနေဖြင့် <code>{sec}s</code> နေရာမှ စတင်ဖွင့်ပေးနေပါသည်။", parse_mode="HTML")
+    await message.answer(f"ℹ️ ပြန်ဖွင့်ပြန်ဖြေ အနေဖြင့် <code>{sec}s</code> နေရာမှ စတင်ဖွင့်ပေးနေပါသည်။", parse_mode="HTML")
     asyncio.create_task(_execute_vc_stream_request(
         message.chat.id,
         message,
@@ -1873,6 +1881,7 @@ async def main():
     await ensure_vc_ready()
     threading.Thread(target=run_flask, daemon=True).start()
     print(f"{BRAND_NAME} is running...")
+    await bot.delete_webhook(drop_pending_updates=False)
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
