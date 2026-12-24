@@ -24,14 +24,14 @@ from aiogram.fsm.storage.memory import MemoryStorage
 # ==========================================
 # ⚙️ SHADOW PREMIUM CONFIGURATION
 # ==========================================
-BOT_TOKEN = "9006198256:AAGSvyFoXRWErUTgJeLr2ANaXhx8qBpLqb4"
-OWNER_ID = 6796826787
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "9006198256:AAGSvyFoXRWErUTgJeLr2ANaXhx8qBpLqb4").strip()
+OWNER_ID = int(os.environ.get("OWNER_ID", "6796826787"))
 DB_PATH = "bot_data.db"
 BRAND_NAME = "𝐒𝐇𝐀𝐃𝐎𝐖 𝕏 BOt"
 OWNER_CONTACT_URL = "https://t.me/Auto_2026_2"
 
 API_ID = int(os.environ.get("API_ID", "21169718"))
-API_HASH = os.environ.get("API_HASH", "ecd5f5f839b83c4262d2a9b4bbbca095")
+API_HASH = os.environ.get("API_HASH", "ecd5f5f839b83c4262d2a9b4bbbca095").strip()
 VC_SESSION_STRING = os.environ.get("VC_SESSION_STRING", "").strip()
 if not VC_SESSION_STRING and os.path.exists("vc_session.txt"):
     VC_SESSION_STRING = "".join(
@@ -320,26 +320,36 @@ async def ensure_vc_ready() -> bool:
     if not (API_ID and API_HASH and VC_SESSION_STRING):
         VC_LAST_ERROR = "API_ID / API_HASH / VC_SESSION_STRING missing"
         return False
+
+    clean_session = "".join(VC_SESSION_STRING.split())
+    if len(clean_session) < 300:
+        VC_LAST_ERROR = "Invalid or truncated Pyrogram VC_SESSION_STRING (must be generated with Pyrogram Client.export_session_string())"
+        return False
+
     async with _vc_lock:
         if VC_READY and vc_calls is not None and vc_app is not None and vc_app.is_connected:
             return True
+        app_client = None
         try:
             from pyrogram import Client
             from pytgcalls import PyTgCalls
-            if vc_app is None:
-                vc_app = Client(
-                    name="shadow_vc_userbot",
-                    api_id=API_ID,
-                    api_hash=API_HASH,
-                    session_string=VC_SESSION_STRING,
-                    in_memory=True
-                )
-            if not vc_app.is_connected:
-                await vc_app.start()
-            me = await vc_app.get_me()
-            if vc_calls is None:
-                vc_calls = PyTgCalls(vc_app)
-            await vc_calls.start()
+
+            app_client = Client(
+                name="shadow_vc_userbot",
+                api_id=API_ID,
+                api_hash=API_HASH,
+                session_string=clean_session,
+                in_memory=True,
+                no_updates=True,
+            )
+            await app_client.start()
+            me = await app_client.get_me()
+
+            calls_client = PyTgCalls(app_client)
+            await calls_client.start()
+
+            vc_app = app_client
+            vc_calls = calls_client
             VC_READY = True
             VC_LAST_ERROR = ""
             logging.info(f"VC Userbot ready: {me.first_name} ({me.id})")
@@ -348,6 +358,13 @@ async def ensure_vc_ready() -> bool:
             VC_READY = False
             VC_LAST_ERROR = repr(e)
             logging.error(f"VC ready error: {e!r}")
+            try:
+                if app_client is not None and app_client.is_connected:
+                    await app_client.stop()
+            except Exception:
+                pass
+            vc_app = None
+            vc_calls = None
             return False
 
 async def _ensure_vc_in_group(chat_id: int):
