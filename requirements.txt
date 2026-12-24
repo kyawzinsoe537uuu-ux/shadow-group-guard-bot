@@ -1,0 +1,7 @@
+aiogram
+aiosqlite
+flask
+yt-dlp
+pyrogram
+tgcrypto
+py-tgcalls
