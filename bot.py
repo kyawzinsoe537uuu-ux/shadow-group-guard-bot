@@ -78,6 +78,7 @@ if not VC_SESSION_STRING and os.path.exists("vc_session.txt"):
       for ch in open("vc_session.txt", encoding="ascii").read()
       if ch.isascii() and not ch.isspace()
   )
+YT_PROXY = os.environ.get("YT_PROXY", "").strip()
 
 os.makedirs(MEDIA_CACHE_DIR, exist_ok=True)
 
@@ -117,7 +118,7 @@ bad_words_18 = [
 
 burmese_auto_replies = {
     "မင်္ဂလာပါ": "မင်္ဂလာပါခင်ဗျာ ✨ ဘာများ ကူညီပေးရမလဲခင်ဗျာ။",
-    "ဟယ်လို": "မင်္္ဂလာပါခင်ဗျာ 😊 ပြောစရာရှိရင် ပြောလို့ရပါတယ်ခင်ဗျာ။",
+    "ဟယ်လို": "မင်္ဂလာပါခင်ဗျာ 😊 ပြောစရာရှိရင် ပြောလို့ရပါတယ်ခင်ဗျာ။",
     "hi": "မင်္ဂလာပါခင်ဗျာ ✨ ဘာများ ကူညီပေးရမလဲခင်ဗျာ။",
     "hello": "မင်္ဂလာပါခင်ဗျာ 😊 ပြောစရာရှိရင် ပြောလို့ရပါတယ်ခင်ဗျာ။",
     "ကျေးဇူးတင်ပါတယ်": "ရပါတယ်ခင်ဗျာ ❤️ ထပ်လိုအပ်တာရှိရင်လည်း ပြောပါခင်ဗျာ။",
@@ -742,6 +743,8 @@ def _extract_vc_stream_sync(query: str, is_video: bool = False):
           }
       },
   }
+  if YT_PROXY:
+    ydl_opts["proxy"] = YT_PROXY
   with yt_dlp.YoutubeDL(ydl_opts) as ydl:
     info = ydl.extract_info(query, download=False)
     if "entries" in info and info["entries"]:
