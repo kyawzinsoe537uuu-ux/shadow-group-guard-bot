@@ -1,7 +1,7 @@
-aiogram
+aiogram>=3.10.0
 aiosqlite
 flask
 yt-dlp
-pyrogram
+pyrogram==2.0.106
 tgcrypto
-py-tgcalls
+py-tgcalls==0.9.7
