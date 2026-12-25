@@ -65,7 +65,7 @@ OWNER_ID = int(os.environ.get("OWNER_ID", "6387063941"))
 DB_PATH = "bot_data.db"
 MEDIA_CACHE_DIR = "vc_media_cache"
 BRAND_NAME = "𝐒𝐇𝐀𝐃𝐎𝐖 𝕏 BOt"
-OWNER_CONTACT_URL = "https://t.me/pouk_kyaw_ma"
+OWNER_CONTACT_URL = "https://t.me/Auto_2026_2"
 
 API_ID = int(os.environ.get("API_ID", "33187764"))
 API_HASH = os.environ.get(
@@ -186,7 +186,7 @@ async def init_db():
                 welcome_msg TEXT DEFAULT '◈ <b>{NAME}</b> ကို <b>{GROUPNAME}</b> မှ လှိုက်လှဲစွာ ကြိုဆိုပါသည်။\n◈ Group စည်းကမ်းများကို လိုက်နာပေးပါခင်ဗျာ။',
                 leave_msg TEXT DEFAULT '◈ <b>{NAME}</b> သည် Group ထဲမှ ထွက်ခွာသွားပါပြီ။',
                 rules_text TEXT DEFAULT '◈ ခွင့်ပြုချက်မရှိဘဲ Link ချခြင်း မပြုရ။\n◈ Spam စာများ အဆက်မပြတ် မပို့ရ။\n◈ 18+ ပုံ၊ စာ၊ Sticker များ တင်ခြင်း မပြုရ။',
-                channel_url TEXT DEFAULT 'https://t.me/pouk_kyaw_ma',
+                channel_url TEXT DEFAULT 'https://t.me/Auto_2026_2',
                 welcome_photo TEXT DEFAULT '',
                 is_premium INTEGER DEFAULT 0,
                 captcha_enabled INTEGER DEFAULT 0,
