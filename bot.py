@@ -545,25 +545,26 @@ async def _join_and_play_vc(
 
   from pytgcalls.types import MediaStream
 
+  ff_args = "-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5"
+  if start_seconds > 0:
+    ff_args = f"-ss {int(start_seconds)} {ff_args}"
+
   try:
     from pytgcalls.types import AudioQuality, VideoQuality
 
-    kwargs = {}
-    if start_seconds > 0:
-      kwargs["ffmpeg_parameters"] = f"-ss {int(start_seconds)}"
     if is_video:
       stream = MediaStream(
           stream_url,
-          audio_parameters=AudioQuality.MEDIUM,
+          audio_parameters=AudioQuality.HIGH,
           video_parameters=VideoQuality.SD_480p,
-          **kwargs,
+          ffmpeg_parameters=ff_args,
       )
     else:
       stream = MediaStream(
           stream_url,
-          audio_parameters=AudioQuality.MEDIUM,
+          audio_parameters=AudioQuality.HIGH,
           video_flags=MediaStream.Flags.IGNORE,
-          **kwargs,
+          ffmpeg_parameters=ff_args,
       )
   except Exception:
     stream = MediaStream(stream_url)
@@ -635,17 +636,22 @@ def _cancel_tasks(chat_id: int):
       t.cancel()
 
 
-def _extract_vc_stream_sync(query: str):
+def _extract_vc_stream_sync(query: str, is_video: bool = False):
   ydl_opts = {
       "noplaylist": True,
       "quiet": True,
       "no_warnings": True,
       "nocolor": True,
       "default_search": "ytsearch1",
-      "format": "best/bestaudio/bestvideo",
-      "socket_timeout": 5,
+      "format": (
+          "best[height<=480]/best"
+          if is_video
+          else "bestaudio[ext=m4a]/bestaudio/best"
+      ),
+      "socket_timeout": 10,
       "retries": 2,
       "skip_download": True,
+      "geo_bypass": True,
   }
   with yt_dlp.YoutubeDL(ydl_opts) as ydl:
     info = ydl.extract_info(query, download=False)
@@ -661,7 +667,7 @@ def _extract_vc_stream_sync(query: str):
         and info["thumbnails"]
     ):
       thumb_url = info["thumbnails"][-1].get("url") or ""
-    stream_url = info.get("url") or watch_url
+    stream_url = info.get("url")
     if not stream_url:
       raise RuntimeError("Stream URL မရရှိပါ။")
     return {
@@ -680,8 +686,13 @@ async def _prefetch_next_track(chat_id: int, nxt_item: dict):
   try:
     loop = asyncio.get_running_loop()
     data = await asyncio.wait_for(
-        loop.run_in_executor(None, _extract_vc_stream_sync, nxt_item["query"]),
-        timeout=8.0,
+        loop.run_in_executor(
+            None,
+            _extract_vc_stream_sync,
+            nxt_item["query"],
+            nxt_item.get("is_video", False),
+        ),
+        timeout=10.0,
     )
     prefetched_tracks[key] = data
   except Exception:
@@ -866,8 +877,8 @@ async def _execute_vc_stream_request(
     else:
       loop = asyncio.get_running_loop()
       data = await asyncio.wait_for(
-          loop.run_in_executor(None, _extract_vc_stream_sync, query),
-          timeout=9.0,
+          loop.run_in_executor(None, _extract_vc_stream_sync, query, is_video),
+          timeout=12.0,
       )
       stream_url = data["stream_url"]
       title = data["title"]
