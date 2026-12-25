@@ -7,6 +7,29 @@ import re
 import threading
 import time
 
+# ==========================================
+# 🛡️ PYROGRAM + PY-TGCALLS ERROR PATCH (TOP)
+# ==========================================
+try:
+  import pyrogram.errors as _pyro_errors
+
+  _fallback_err = getattr(_pyro_errors, "RPCError", Exception)
+  for _err_name in (
+      "GroupcallForbidden",
+      "GroupcallInvalid",
+      "GroupcallAnonymousForbidden",
+      "GroupcallNotModified",
+      "GroupcallAlreadyStarted",
+      "GroupcallAlreadyEnded",
+      "ParticipantsForbidden",
+      "ChatAdminRequired",
+      "UserNotParticipant",
+  ):
+    if not hasattr(_pyro_errors, _err_name):
+      setattr(_pyro_errors, _err_name, _fallback_err)
+except Exception:
+  pass
+
 from aiogram import Bot, Dispatcher, F, types
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command
@@ -174,6 +197,13 @@ async def init_db():
                 keyword TEXT,
                 reply_text TEXT,
                 PRIMARY KEY (chat_id, keyword)
+            )
+        """)
+    await db.execute("""
+            CREATE TABLE IF NOT EXISTS spam_words (
+                chat_id INTEGER,
+                phrase TEXT,
+                PRIMARY KEY (chat_id, phrase)
             )
         """)
     await db.commit()
@@ -417,13 +447,22 @@ async def ensure_vc_ready() -> bool:
       return True
     app_client = None
     try:
-      # Auto-patch for Pyrogram 2.0.106 compatibility with PyTgCalls
       import pyrogram.errors as pyro_errors
 
-      if not hasattr(pyro_errors, "GroupcallForbidden"):
-        pyro_errors.GroupcallForbidden = getattr(
-            pyro_errors, "RPCError", Exception
-        )
+      fallback_err = getattr(pyro_errors, "RPCError", Exception)
+      for err_name in (
+          "GroupcallForbidden",
+          "GroupcallInvalid",
+          "GroupcallAnonymousForbidden",
+          "GroupcallNotModified",
+          "GroupcallAlreadyStarted",
+          "GroupcallAlreadyEnded",
+          "ParticipantsForbidden",
+          "ChatAdminRequired",
+          "UserNotParticipant",
+      ):
+        if not hasattr(pyro_errors, err_name):
+          setattr(pyro_errors, err_name, fallback_err)
 
       from pyrogram import Client
       from pytgcalls import PyTgCalls
@@ -1487,8 +1526,12 @@ async def cb_help_admin(call: types.CallbackQuery):
 @dp.callback_query(F.data == "help_security")
 async def cb_help_security(call: types.CallbackQuery):
   text = (
-      "🛡️ <b>SECURITY, ANTI-RP &amp; FILTER</b>\n"
+      "🛡️ <b>SECURITY, MULTI-LINE SPAM &amp; FILTER</b>\n"
       "━━━━━━━━━━━━━━━━━━━━\n"
+      "<b>Multi-Line Spam List</b>\n"
+      "• <code>/addspam</code> (အပေါ်အောက် စာကြောင်းများ) — Spam စာရင်းထည့်ရန်\n"
+      "• <code>/delspam စာသား</code> — Spam စာရင်းမှ ဖျက်ရန်\n"
+      "• <code>/listspam</code> — Spam စာရင်းကြည့်ရန်\n\n"
       "<b>Auto Shield</b>\n"
       "• Link → ဖျက်ချ + ၁ နာရီ Mute\n"
       "• Spam (၃ စက္ကန့်အတွင်း ၄ စောင်) → ဖျက်ချ\n"
@@ -1541,8 +1584,88 @@ async def cb_help_close(call: types.CallbackQuery):
 
 
 # ==========================================
-# ⚙️ GROUP SETTINGS, FILTER & MODERATION
+# ⚙️ GROUP SETTINGS, MULTI-LINE SPAM, FILTER & MODERATION
 # ==========================================
+@dp.message(Command("addspam"))
+async def cmd_addspam(message: types.Message):
+  if message.chat.type == "private":
+    return await message.answer("ဒီ Command ကို Group ထဲမှာပဲ သုံးပါ။")
+  if not await is_admin(message.chat.id, message.from_user.id):
+    return await message.answer("⛔ Admin များသာ ထည့်နိုင်ပါသည်။")
+
+  raw_lines = (message.text or "").split("\n")[1:]
+  added = 0
+  async with aiosqlite.connect(DB_PATH) as db:
+    for line in raw_lines:
+      clean = line.strip().lower()
+      if clean:
+        await db.execute(
+            "INSERT OR IGNORE INTO spam_words (chat_id, phrase) VALUES (?, ?)",
+            (message.chat.id, clean),
+        )
+        added += 1
+    await db.commit()
+
+  if added == 0:
+    return await message.answer(
+        "📝 <b>Multi-Line Spam ထည့်ရန်:</b>\n"
+        "<code>/addspam\nspam စာကြောင်း ၁\nspam စာကြောင်း ၂</code>",
+        parse_mode="HTML",
+    )
+  await message.answer(
+      f"✅ Spam စာကြောင်း <b>{added}</b> ကြောင်းကို အပေါ်အောက်"
+      " ထည့်ပြီးပါပြီ။",
+      parse_mode="HTML",
+  )
+
+
+@dp.message(Command("delspam"))
+async def cmd_delspam(message: types.Message):
+  if message.chat.type == "private":
+    return
+  if not await is_admin(message.chat.id, message.from_user.id):
+    return
+  parts = (message.text or "").split(maxsplit=1)
+  if len(parts) < 2 or not parts[1].strip():
+    return await message.answer(
+        "ဥပမာ: <code>/delspam ဖျက်လိုသော စာသား</code>", parse_mode="HTML"
+    )
+  phrase = parts[1].strip().lower()
+  async with aiosqlite.connect(DB_PATH) as db:
+    await db.execute(
+        "DELETE FROM spam_words WHERE chat_id = ? AND phrase = ?",
+        (message.chat.id, phrase),
+    )
+    await db.commit()
+  await message.answer(
+      f"🗑️ <code>{html.escape(phrase)}</code> ကို Spam စာရင်းမှ"
+      " ဖျက်လိုက်ပါပြီ။",
+      parse_mode="HTML",
+  )
+
+
+@dp.message(Command("listspam"))
+async def cmd_listspam(message: types.Message):
+  if message.chat.type == "private":
+    return
+  if not await is_admin(message.chat.id, message.from_user.id):
+    return
+  async with aiosqlite.connect(DB_PATH) as db:
+    async with db.execute(
+        "SELECT phrase FROM spam_words WHERE chat_id = ?", (message.chat.id,)
+    ) as cur:
+      rows = await cur.fetchall()
+  if not rows:
+    return await message.answer("ℹ️ ဒီ Group မှာ Spam စာရင်း မရှိသေးပါ။")
+  items = "\n".join(
+      [f"{idx}. <code>{html.escape(p)}</code>" for idx, (p,) in enumerate(rows, 1)]
+  )
+  await message.answer(
+      f"🛡️ <b>GROUP SPAM LIST ({len(rows)})</b>\n━━━━━━━━━━━━━━━━━━━━\n{items}",
+      parse_mode="HTML",
+  )
+
+
 @dp.message(Command("setwelcome"))
 async def cmd_setwelcome(message: types.Message, state: FSMContext):
   if message.chat.type == "private":
@@ -2297,6 +2420,23 @@ async def group_security_and_filters(message: types.Message):
 
   if await is_admin(chat_id, user_id):
     return
+
+  if text_content:
+    low_check = text_content.lower()
+    async with aiosqlite.connect(DB_PATH) as db:
+      async with db.execute(
+          "SELECT phrase FROM spam_words WHERE chat_id = ?", (chat_id,)
+      ) as cur:
+        spam_rows = await cur.fetchall()
+    if any(phrase and phrase in low_check for (phrase,) in spam_rows):
+      try:
+        await message.delete()
+      except Exception:
+        pass
+      return await message.answer(
+          f"🛡️ <b>{safe_name}</b> Spam စာသား ပါဝင်သဖြင့် ဖျက်ချလိုက်ပါပြီ။",
+          parse_mode="HTML",
+      )
 
   if len(hist) >= 4:
     try:
