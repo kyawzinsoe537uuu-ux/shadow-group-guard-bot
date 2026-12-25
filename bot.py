@@ -722,53 +722,64 @@ def _cancel_tasks(chat_id: int):
 
 
 def _extract_vc_stream_sync(query: str, is_video: bool = False):
-  ydl_opts = {
-      "noplaylist": True,
-      "quiet": True,
-      "no_warnings": True,
-      "nocolor": True,
-      "default_search": "ytsearch1",
-      "format": (
-          "best[height<=480]/best"
-          if is_video
-          else "bestaudio[ext=m4a]/bestaudio/best"
-      ),
-      "socket_timeout": 12,
-      "retries": 2,
-      "skip_download": True,
-      "geo_bypass": True,
-      "extractor_args": {
-          "youtube": {
-              "player_client": ["ios", "android", "web", "mweb"],
-          }
-      },
-  }
-  if YT_PROXY:
-    ydl_opts["proxy"] = YT_PROXY
-  with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-    info = ydl.extract_info(query, download=False)
-    if "entries" in info and info["entries"]:
-      info = info["entries"][0]
-    title = info.get("title") or query
-    duration = int(info.get("duration") or 0)
-    watch_url = info.get("webpage_url") or ""
-    thumb_url = info.get("thumbnail") or ""
-    if (
-        not thumb_url
-        and isinstance(info.get("thumbnails"), list)
-        and info["thumbnails"]
-    ):
-      thumb_url = info["thumbnails"][-1].get("url") or ""
-    stream_url = info.get("url")
-    if not stream_url:
-      raise RuntimeError("Stream URL မရရှိပါ။")
-    return {
-        "stream_url": stream_url,
-        "title": title,
-        "duration": duration,
-        "watch_url": watch_url,
-        "thumb_url": thumb_url,
+  clients_to_try = ["mweb", "web_embedded", "tv_embedded", "ios", "android", "web"]
+  fmt_str = (
+      "best[height<=480]/best"
+      if is_video
+      else "bestaudio[ext=m4a]/bestaudio/best"
+  )
+  last_exc = None
+
+  for client_name in clients_to_try:
+    ydl_opts = {
+        "noplaylist": True,
+        "quiet": True,
+        "no_warnings": True,
+        "nocolor": True,
+        "default_search": "ytsearch1",
+        "format": fmt_str,
+        "socket_timeout": 10,
+        "retries": 1,
+        "skip_download": True,
+        "geo_bypass": True,
+        "extractor_args": {
+            "youtube": {
+                "player_client": [client_name],
+            }
+        },
     }
+    if YT_PROXY and YT_PROXY.startswith(("http://", "https://", "socks5://", "socks4://")):
+      ydl_opts["proxy"] = YT_PROXY
+
+    try:
+      with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        info = ydl.extract_info(query, download=False)
+        if "entries" in info and info["entries"]:
+          info = info["entries"][0]
+        title = info.get("title") or query
+        duration = int(info.get("duration") or 0)
+        watch_url = info.get("webpage_url") or ""
+        thumb_url = info.get("thumbnail") or ""
+        if (
+            not thumb_url
+            and isinstance(info.get("thumbnails"), list)
+            and info["thumbnails"]
+        ):
+          thumb_url = info["thumbnails"][-1].get("url") or ""
+        stream_url = info.get("url")
+        if not stream_url:
+          raise RuntimeError("Stream URL မရရှိပါ။")
+        return {
+            "stream_url": stream_url,
+            "title": title,
+            "duration": duration,
+            "watch_url": watch_url,
+            "thumb_url": thumb_url,
+        }
+    except Exception as exc:
+      last_exc = exc
+
+  raise last_exc or RuntimeError("Stream URL မရရှိပါ။")
 
 
 async def _prefetch_next_track(chat_id: int, nxt_item: dict):
@@ -786,7 +797,7 @@ async def _prefetch_next_track(chat_id: int, nxt_item: dict):
             nxt_item["query"],
             nxt_item.get("is_video", False),
         ),
-        timeout=16.0,
+        timeout=20.0,
     )
     prefetched_tracks[key] = data
   except Exception:
@@ -994,7 +1005,7 @@ async def _execute_vc_stream_request(
             loop.run_in_executor(
                 None, _extract_vc_stream_sync, query, effective_video
             ),
-            timeout=16.0,
+            timeout=25.0,
         )
         stream_url = data["stream_url"]
         title = data["title"]
