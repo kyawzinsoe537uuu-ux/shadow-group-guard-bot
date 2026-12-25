@@ -8,10 +8,18 @@ import threading
 import time
 
 # ==========================================
-# 🛡️ PYROGRAM + PY-TGCALLS ERROR PATCH (TOP)
+# 🛡️ PYROGRAM + PY-TGCALLS COMPATIBILITY PATCH
 # ==========================================
 try:
+  import pyrogram
   import pyrogram.errors as _pyro_errors
+
+  if not hasattr(pyrogram, "crypto_executor"):
+
+    class _DummyCryptoExecutor:
+      pass
+
+    pyrogram.crypto_executor = _DummyCryptoExecutor()
 
   _fallback_err = getattr(_pyro_errors, "RPCError", Exception)
   for _err_name in (
@@ -447,7 +455,15 @@ async def ensure_vc_ready() -> bool:
       return True
     app_client = None
     try:
+      import pyrogram
       import pyrogram.errors as pyro_errors
+
+      if not hasattr(pyrogram, "crypto_executor"):
+
+        class _DummyCryptoExecutor:
+          pass
+
+        pyrogram.crypto_executor = _DummyCryptoExecutor()
 
       fallback_err = getattr(pyro_errors, "RPCError", Exception)
       for err_name in (
