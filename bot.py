@@ -1,4 +1,5 @@
 import asyncio
+import base64
 from datetime import datetime
 import html
 import logging
@@ -79,6 +80,28 @@ if not VC_SESSION_STRING and os.path.exists("vc_session.txt"):
       if ch.isascii() and not ch.isspace()
   )
 YT_PROXY = os.environ.get("YT_PROXY", "").strip()
+YT_COOKIES_B64 = os.environ.get("YT_COOKIES_B64", "").strip()
+YT_COOKIES_PATH = os.environ.get("YT_COOKIES_PATH", "").strip()
+
+
+def _resolve_cookies_file() -> str:
+  if YT_COOKIES_PATH and os.path.exists(YT_COOKIES_PATH):
+    return YT_COOKIES_PATH
+  if os.path.exists("cookies.txt"):
+    return "cookies.txt"
+  if YT_COOKIES_B64:
+    out_path = "yt_runtime_cookies.txt"
+    try:
+      raw = base64.b64decode("".join(YT_COOKIES_B64.split()))
+      with open(out_path, "wb") as f:
+        f.write(raw)
+      return out_path
+    except Exception:
+      pass
+  return ""
+
+
+YT_COOKIES_FILE = _resolve_cookies_file()
 
 os.makedirs(MEDIA_CACHE_DIR, exist_ok=True)
 
@@ -722,7 +745,14 @@ def _cancel_tasks(chat_id: int):
 
 
 def _extract_vc_stream_sync(query: str, is_video: bool = False):
-  clients_to_try = ["mweb", "web_embedded", "tv_embedded", "ios", "android", "web"]
+  clients_to_try = [
+      "mweb",
+      "web_embedded",
+      "tv_embedded",
+      "ios",
+      "android",
+      "web",
+  ]
   fmt_str = (
       "best[height<=480]/best"
       if is_video
@@ -748,7 +778,11 @@ def _extract_vc_stream_sync(query: str, is_video: bool = False):
             }
         },
     }
-    if YT_PROXY and YT_PROXY.startswith(("http://", "https://", "socks5://", "socks4://")):
+    if YT_COOKIES_FILE and os.path.exists(YT_COOKIES_FILE):
+      ydl_opts["cookiefile"] = YT_COOKIES_FILE
+    if YT_PROXY and YT_PROXY.startswith(
+        ("http://", "https://", "socks5://", "socks4://")
+    ):
       ydl_opts["proxy"] = YT_PROXY
 
     try:
