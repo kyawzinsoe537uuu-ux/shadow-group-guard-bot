@@ -745,14 +745,7 @@ def _cancel_tasks(chat_id: int):
 
 
 def _extract_vc_stream_sync(query: str, is_video: bool = False):
-  clients_to_try = [
-      "mweb",
-      "web_embedded",
-      "tv_embedded",
-      "ios",
-      "android",
-      "web",
-  ]
+  clients_to_try = ["android", "web"]
   fmt_str = (
       "best[height<=480]/best"
       if is_video
@@ -768,8 +761,8 @@ def _extract_vc_stream_sync(query: str, is_video: bool = False):
         "nocolor": True,
         "default_search": "ytsearch1",
         "format": fmt_str,
-        "socket_timeout": 10,
-        "retries": 1,
+        "socket_timeout": 6,
+        "retries": 0,
         "skip_download": True,
         "geo_bypass": True,
         "extractor_args": {
