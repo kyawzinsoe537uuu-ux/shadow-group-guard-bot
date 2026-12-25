@@ -56,20 +56,20 @@ import yt_dlp
 # ⚙️ SHADOW PREMIUM CONFIGURATION
 # ==========================================
 BOT_TOKEN = os.environ.get(
-    "BOT_TOKEN", "9039893814:AAF_R8UBv-4QKRoVvVDlUwRP7bblt_Gmmyg"
+    "BOT_TOKEN", "9006198256:AAGEKPxHpesX3Q23CdJ-wToap3bqUYcHiSk"
 ).strip()
 if not BOT_TOKEN:
   raise RuntimeError("BOT_TOKEN is missing")
 
-OWNER_ID = int(os.environ.get("OWNER_ID", "6387063941"))
+OWNER_ID = int(os.environ.get("OWNER_ID", "8798123736"))
 DB_PATH = "bot_data.db"
 MEDIA_CACHE_DIR = "vc_media_cache"
 BRAND_NAME = "𝐒𝐇𝐀𝐃𝐎𝐖 𝕏 BOt"
 OWNER_CONTACT_URL = "https://t.me/Auto_2026_2"
 
-API_ID = int(os.environ.get("API_ID", "33187764"))
+API_ID = int(os.environ.get("API_ID", "21169718"))
 API_HASH = os.environ.get(
-    "API_HASH", "04901a54bb1adf36c4ed9026ba326e73"
+    "API_HASH", "ecd5f5f839b83c4262d2a9b4bbbca095"
 ).strip()
 VC_SESSION_STRING = os.environ.get("VC_SESSION_STRING", "").strip()
 if not VC_SESSION_STRING and os.path.exists("vc_session.txt"):
